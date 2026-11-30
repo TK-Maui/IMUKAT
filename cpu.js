@@ -275,7 +275,7 @@
     if (tp.roll == null && !tp.stay) {
       const key = T + "-" + step;
       if (!m.skillTried[key]) { m.skillTried[key] = true; const s = chooseSkill(E, g, v, lv, m, H); if (s) return s; }
-      if (lv === "normal" && heliWindow(v) && b.roof.includes(d.k)) { m.ambushT = key; return { kind: "stay" }; }
+      if (lv === "normal" && heliWindow(v) && b.roof.includes(d.k) && H[d.k] >= 10) { m.ambushT = key; return { kind: "stay" }; } // 屋上で待ち構える（同じマスに来た怪盗は鉢合わせで捕まる）
       return { kind: "roll" };
     }
     if (tp.stay && m.ambushT === T + "-" + step) return { kind: "act", act: "ambush" };
@@ -289,10 +289,11 @@
         if (m.miss.includes(k)) s -= 50;
         if (s > bs) { bs = s; best = k; }
       }
-      // 次の1回のために、熱い場所へ近づく（ふつう）
-      if (lv === "normal" && step === 1 && bs < 2) {
-        const hot = H.indexOf(Math.max(...H)); const dm = distMap(E, g, [hot]);
-        best = opts.slice().sort((a, c) => dm[a] - dm[c])[0];
+      // ふつう：届く範囲がぬるくて、遠くにもっと熱い場所があるなら、そこへ近づく
+      const mx = Math.max(...H);
+      if (lv === "normal" && bs < Math.max(2, mx * .5)) {
+        const hot = H.indexOf(mx); const dm = distMap(E, g, [hot]);
+        best = opts.slice().sort((a, c) => (dm[a] - H[a] * .15) - (dm[c] - H[c] * .15))[0];
       }
       if (tp.dest !== best) return { kind: "dest", k: best };
     }
@@ -314,16 +315,34 @@
       const pl = v.players.find(p => p.id === pr.pid); if (!pl || pl.status !== "active") return;
       spread(pr.k, pr.age === 0 ? 4 : 1.5, pr.age === 0 ? 3 : 5, 7);
     });
+    // ふつう：同じ怪盗の足跡が2つ（古い→新しい）あれば、進んでいる向きの先を重くする
+    if (lv === "normal") {
+      const byP = {}; (v.prints || []).forEach(pr => { (byP[pr.pid] = byP[pr.pid] || {})[pr.age] = pr.k; });
+      Object.entries(byP).forEach(([pid, a]) => {
+        const pl = v.players.find(p => p.id === pid); if (!pl || pl.status !== "active" || a[0] == null || a[1] == null) return;
+        const d1 = distMap(E, g, [a[1]]); const base = d1[a[0]];
+        const d0 = distMap(E, g, [a[0]]);
+        for (let i = 0; i < 128; i++) if (d0[i] <= 7 && d1[i] > base) H[i] += 2.5 * Math.max(0, 1 - Math.abs(d0[i] - 3) / 5);
+      });
+    }
     // 警報：鳴ったばかりの財宝のマスとそのまわり
     v.tr.forEach(t => {
       if (!t.alarm) return; const age = T - (m.alarmSeen[t.id] != null ? m.alarmSeen[t.id] : T);
       if (age <= 2) spread(t.k, age === 0 ? 7 : 3, age === 0 ? 0 : 2, 5);
     });
     // まだ盗まれていない（と思う）財宝のマスに少し
-    v.tr.forEach(t => { const seen = t.seen; if (seen && seen.taken) return; H[t.k] += lv === "normal" ? 1.2 : .6; });
+    v.tr.forEach(t => { const seen = t.seen; if (seen && seen.taken) return; H[t.k] += lv === "normal" ? 1.2 : .6;
+      // ふつう：解除が進んでいる・失敗している財宝には、怪盗がまた来る
+      if (lv === "normal" && seen && (seen.stage > 0 || seen.fails > 0)) spread(t.k, 3, 0, 1); });
     // ヘリ：呼ばれたら屋上
     v.players.filter(p => p.role === "thief" && p.status === "active" && p.heliCall != null && T >= p.heliCall + 1 && T <= p.heliCall + 3)
-      .forEach(() => b.roof.forEach(k => spread(k, lv === "normal" ? 6 : 3, 0, 2)));
+      .forEach(p => {
+        if (lv !== "normal") { b.roof.forEach(k => spread(k, 3, 0, 2)); return; }
+        // ふつう：その怪盗の新しい足跡に近い方の屋上を重点的に見張る
+        const pr = (v.prints || []).filter(x => x.pid === p.id).sort((a, c) => a.age - c.age)[0];
+        const near = pr ? b.roof.slice().sort((a, c) => distMap(E, g, [pr.k])[a] - distMap(E, g, [pr.k])[c]) : b.roof;
+        near.forEach((k, i) => { H[k] += i === 0 || !pr ? 14 : 5; spread(k, i === 0 || !pr ? 5 : 2, 0, 2); });
+      });
     // 捕まった怪盗のマス（助けに来る）
     if (lv === "normal") v.players.filter(p => p.status === "captured" && p.capK != null).forEach(p => spread(p.capK, 2.5, 1, 3));
     // 終盤は出口
@@ -362,6 +381,13 @@
     // ふつう
     const has = s => ready.includes(s);
     if (has("seize") && caps.length) return build("seize");
+    // ヘリが呼ばれていて、怪盗が1階にいそうなら、屋上へ向かう階段を封鎖
+    if (has("block") && heliWindow(v)) {
+      let h0 = 0, h1 = 0; for (let i = 0; i < 128; i++) { if (b.roof.includes(i)) continue; if (E.FL(i)) h1 += H[i]; else h0 += H[i]; }
+      if (h0 > h1) { const hot1 = H.map((x, i) => E.FL(i) ? -1 : x); const hk = hot1.indexOf(Math.max(...hot1)); const dm = distMap(E, g, [hk]);
+        let bi = 0, bd = 99; b.stairs.forEach((st, i) => { const dd = Math.min(...[].concat(st).map(k => dm[k])); if (dd < bd) { bd = dd; bi = i; } });
+        return { kind: "skill", id: "block", stair: bi }; }
+    }
     if (has("secure") && onTr && onTr.seen && onTr.seen.stage > 0) return build("secure");
     if (step === 1 && has("floor") && Math.max(...H) < 3) return build("floor");
     if (has("ask") && step === 1) return build("ask");
