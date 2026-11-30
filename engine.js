@@ -5,7 +5,7 @@
 (function (root) {
 "use strict";
 const E = {};
-E.VERSION = "テスト版 v1.25";
+E.VERSION = "テスト版 v1.26";
 
 /* ---------- 乱数（ゲームごとの種から作る。同じ種＋同じ操作なら同じ結果） ---------- */
 let RNG = null;
@@ -820,7 +820,7 @@ function endDetTurn(g) {
 
 /* ---------- 準備フェーズ ---------- */
 function detStartOK(g, k) {
-  if (!(k >= 64 && k < 128)) return false;
+  if (!(k >= 0 && k < 128)) return false; // v1.26：1階・2階どちらの何もないマスでもOK
   if (fixedList(g).includes(k)) return false;
   if ((g.tr || []).some(t => t.k === k) || (g.parts || []).some(x => x.k === k)) return false;
   return true;
@@ -830,7 +830,7 @@ function setupAct(g, p, a) {
   if (a.kind === "setupDet") {
     if (!p.det) return "探偵ではありません";
     if (p.det.ready) return "準備はもう終わっています";
-    const k = +a.k; if (!(k >= 64 && k < 128)) return "スタートは2階のマスから選んでください";
+    const k = +a.k; if (!(k >= 0 && k < 128)) return "スタートのマスを選んでください";
     if (!detStartOK(g, k)) return "スタートは何もないマスから選んでください（財宝・変装パーツ・階段・窓・屋上階段のマスは選べません）";
     let sk = [];
     if (g.opt.skills) { const offer = p.det.offer || Object.keys(SKILLS); sk = [...new Set(a.skills || [])].filter(x => SKILLS[x] && offer.includes(x)); if (sk.length !== 4) return "配られたスキルの中から4つ選んでください"; }
@@ -975,7 +975,7 @@ function pendingIds(g) {
 function proxyAct(g, pid) {
   const p = P(g, pid); if (!p) return "プレイヤーがいません";
   if (g.phase === "setup") {
-    if (p.det && !p.det.ready) { const sk = shuffle((p.det.offer || Object.keys(SKILLS)).slice()).slice(0, 4); const ok = Array.from({ length: 64 }, (_, i) => 64 + i).filter(k => detStartOK(g, k)); return setupAct(g, p, { kind: "setupDet", k: ok[rnd(ok.length)], skills: sk }); }
+    if (p.det && !p.det.ready) { const sk = shuffle((p.det.offer || Object.keys(SKILLS)).slice()).slice(0, 4); const ok = Array.from({ length: 128 }, (_, i) => i).filter(k => detStartOK(g, k)); return setupAct(g, p, { kind: "setupDet", k: ok[rnd(ok.length)], skills: sk }); }
     if (p.th && p.th.declared == null) { const st = bld(g).starts; return setupAct(g, p, { kind: "declare", yes: false, start: st[rnd(st.length)] }); }
     return null;
   }

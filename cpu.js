@@ -40,7 +40,7 @@
       sk = pref.filter(x => offer.includes(x)).slice(0, 4);
     } else sk = offer.slice().sort(() => Math.random() - .5).slice(0, 4);
     if ((v.opt.skillMode || "draft") === "random") sk = offer.slice(0, 4);
-    const ok = Array.from({ length: 64 }, (_, i) => 64 + i).filter(k => E.detStartOK(g, k));
+    const ok = Array.from({ length: 128 }, (_, i) => i).filter(k => E.detStartOK(g, k));
     let k = pick(ok);
     if (lv === "normal") { // 財宝に近い真ん中寄りのマス
       const trs = v.tr.map(t => t.k);

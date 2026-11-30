@@ -768,13 +768,13 @@ function renderSetup(v){
   if(v.role==="det"){
     if(!v.det.ready){
       if((v.opt.skillMode||"draft")==="random"&&v.det.offer)S.ui.skills=v.det.offer.slice(0,4);const sel=S.ui.skills||[];const st=S.ui.start;
-      h+=`<div class="panel me"><b>🕵 探偵の準備</b><div class="sub">2階のマップでスタート地点を選んでください（何もないマスだけ選べます。財宝・変装パーツ・階段・窓・屋上階段のマスは選べません）${v.opt.skills?"。スキルの説明は右の🔍からも見られます":""}。</div>`;
+      h+=`<div class="panel me"><b>🕵 探偵の準備</b><div class="sub">1階か2階のマップでスタート地点を選んでください（何もないマスだけ選べます。財宝・変装パーツ・階段・窓・屋上階段のマスは選べません）${v.opt.skills?"。スキルの説明は右の🔍からも見られます":""}。</div>`;
       const offer=v.det.offer||Object.keys(E.SKILLS);const sm=v.opt.skillMode||"draft";
       if(v.opt.skills&&sm==="random"){S.ui.skills=offer.slice(0,4);h+=`<div class="sub" style="margin-top:6px">このラウンドのスキル（ランダム）：<b>${offer.map(id=>esc(E.SKILLS[id].name)).join("・")}</b></div>`}
       else if(v.opt.skills)h+=`<div class="sub" style="margin-top:6px">${sm==="draft"?`配られた${offer.length}つのスキルから4つ選んでください`:"全スキルから4つ選んでください"}</div><div class="acts">${offer.map(id=>{const s=E.SKILLS[id];return `<button data-skpick="${id}" class="${sel.includes(id)?"on primary":""}"><b>${esc(s.name)}</b><small>${s.ct?`使ったあと${s.ct}ターン休み`:"1財宝1回"}</small></button>`}).join("")}</div><div class="sub">選んだスキル：${sel.length}/4</div>`;
       h+=`<div class="sub" style="margin-top:6px">スタート地点：<b>${st!=null?E.nm(st):"未選択"}</b></div>`;
       h+=`<div class="row" style="margin-top:6px"><button class="primary" id="bsetdet" ${st!=null&&(!v.opt.skills||sel.length===4)?"":"disabled"}>準備完了</button><button id="bsetrand">おまかせで選ぶ</button></div></div>`;
-      h+=mapHTML(v,{floors:[1],tap:new Set(detStartSquares(v)),sel:st!=null?[st]:[]});
+      h+=mapHTML(v,{floors:[0,1],tap:new Set(detStartSquares(v)),sel:st!=null?[st]:[]});
     }else h+=`<div class="panel">準備完了。怪盗が予告状を決めるのを待っています。</div>`;
   }else if(v.role==="thief"){
     const n=E.NOTICES[v.my.notice];
@@ -1071,10 +1071,10 @@ function bind(){
   document.querySelectorAll(".cell").forEach(el=>el.onclick=()=>cellTap(+el.dataset.k));
 }
 function detStartSquares(v){const b=E.bld({building:v.bid});const fx=[...b.fronts,b.back,...b.stairs.flat(),...b.roof,...b.windows];
-  return Array.from({length:64},(_,i)=>64+i).filter(k=>!fx.includes(k)&&!v.tr.some(t=>t.k===k)&&!v.parts.some(x=>x.k===k))}
+  return Array.from({length:128},(_,i)=>i).filter(k=>!fx.includes(k)&&!v.tr.some(t=>t.k===k)&&!v.parts.some(x=>x.k===k))}
 function cellTap(k){
   const v=V();
-  if(v.phase==="setup"&&v.role==="det"&&!v.det.ready){if(k<64){toast("スタートは2階から選んでください");return}if(!detStartSquares(v).includes(k)){toast("何もないマスを選んでください（財宝・変装パーツ・階段・窓・屋上階段は選べません）");return}S.ui.start=k;render();return}
+  if(v.phase==="setup"&&v.role==="det"&&!v.det.ready){if(!detStartSquares(v).includes(k)){toast("何もないマスを選んでください（財宝・変装パーツ・階段・窓・屋上階段は選べません）");return}S.ui.start=k;render();return}
   if(v.phase==="setup"&&v.role==="thief"&&v.my.declared==null&&E.bld({building:v.bid}).starts.includes(k)){S.ui.tstart=k;render();return}
   if(v.phase==="play"&&v.role==="thief"&&v.stage==="thief"){
     if(S.ui.itemTarget){const it=S.ui.itemTarget;S.ui.itemTarget=null;doAct({kind:"useItem",item:it,k});return}
