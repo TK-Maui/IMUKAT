@@ -147,6 +147,36 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .partchip.on:before{content:"✓ "}
 .partchip.dup:after{content:attr(data-n)}
 .timebox{margin:8px 0;padding:8px 10px;border-radius:8px;background:var(--gold-bg);border:1px solid var(--gold)}
+
+/* チュートリアル（v1.28） */
+:root{--key:#c2410c;--alert:#dc2626}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--key:#fb923c;--alert:#f87171}}
+:root[data-theme="dark"]{--key:#fb923c;--alert:#f87171}
+.tutcoach{border:2px solid #d4a72c;background:color-mix(in srgb,#f2c14e 14%,var(--panel))}
+.tutcoach .tutface{font-size:30px;line-height:1;margin-right:4px}
+.tutcoach.ingame{position:sticky;top:0;z-index:41;padding:8px 10px;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.18)}.tutcoach.ingame .tutface{font-size:24px}
+button.mini{min-height:32px;padding:4px 10px;font-size:13px}
+#tutspot{position:absolute;left:0;top:0;z-index:40;pointer-events:none;overflow:hidden}#tutspot svg{display:block}
+.tutring{fill:none;stroke:#f2c14e;stroke-width:3;animation:tutpulse 1.1s ease-in-out infinite}
+@keyframes tutpulse{0%,100%{stroke-opacity:1}50%{stroke-opacity:.35}}
+.tutglow{outline:3px solid #f2c14e!important;outline-offset:2px;animation:tutglow 1.1s ease-in-out infinite}
+@keyframes tutglow{0%,100%{outline-color:#f2c14e}50%{outline-color:rgba(242,193,78,.35)}}
+dialog.tutdim button:not(.tutglow):not(#dclose){opacity:.35}
+@media (prefers-reduced-motion:reduce){.tutring,.tutglow{animation:none}}
+.tutpop{font-size:15px;line-height:1.7}.tutpop h3{margin:0 0 6px}.tutpop p{margin:6px 0}
+.tutpop .tk{font-weight:700;color:var(--key)}.tutpop .tn{font-weight:700;color:var(--accent)}.tutpop .tw{font-weight:700;color:var(--alert)}.tutpop .tg{font-weight:700;color:var(--ok)}
+.tflow{display:flex;align-items:stretch;gap:4px;margin:8px 0}
+.tflow .st{flex:1 1 0;min-width:0;border:1px solid var(--line);border-radius:10px;padding:5px 6px;text-align:center;background:var(--bg)}
+.tflow .st .ic{font-size:20px;line-height:1.25}.tflow .st .t{font-weight:700;font-size:13px}.tflow .st .d{font-size:11px;color:var(--sub);line-height:1.4}
+.tflow .ar{align-self:center;color:var(--sub);font-weight:700}
+.tpm{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center;margin:6px 0}.tpm .ic{font-size:15px;font-weight:800;text-align:center;white-space:nowrap}
+.tdice{display:inline-flex;gap:2px;vertical-align:middle}.tdice i{font-style:normal;width:18px;height:18px;border-radius:4px;border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;font-size:11px;color:var(--sub)}.tdice i.hit{background:var(--gold);border-color:var(--gold);color:#fff;font-weight:700}
+.tfig{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;margin:8px 0}.tfig figure{margin:0;text-align:center}.tfig figcaption{font-size:12px;color:var(--sub);margin-top:3px}
+.tmini{display:inline-grid;gap:2px}.tmini i{font-style:normal;width:20px;height:20px;border-radius:4px;background:var(--cell);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:12px}
+.tmini i.hit{background:rgba(234,88,12,.25);border-color:#ea580c}.tmini i.me{background:var(--accent);border-color:var(--accent)}
+.ttime{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;margin:8px 0}.ttime span{border:1px solid var(--line);border-radius:8px;padding:4px 2px;text-align:center;font-size:12px;line-height:1.35;background:var(--bg)}
+.ttime .c{border-color:var(--gold);background:var(--gold-bg)}.ttime .o{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 18%,var(--panel))}.ttime .x{opacity:.5}.ttime small{color:var(--sub)}
+.tfpr{display:flex;flex-wrap:wrap;gap:10px;font-size:13px;margin:6px 0;--tpc:#d1495b}.tfpr i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:4px;vertical-align:-1px;border:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -333,8 +363,8 @@ function broadcast(){
     for(const [pid,conn] of S.conns){try{sendMsg(conn,{t:"state",view:E.viewFor(S.game,pid),code:S.code,timer:S.timerOut})}catch(e){console.error(e)}}
     saveHost();
   }
-  if(S.mode==="local")store.set("imukat_local",S.game);
-  saveHistory();
+  if(S.mode==="local"&&!S.tut)store.set("imukat_local",S.game);
+  if(!S.tut)saveHistory();
   try{S.view=E.viewFor(S.game,S.seat);S.timer=S.timerOut;render()}catch(e){console.error(e);toast("画面の表示でエラー："+e.message)}
   cpuPump();
 }
@@ -347,6 +377,8 @@ function cpuPump(){
   const g=S.game;if(g.phase!=="setup"&&g.phase!=="play")return;
   if(!E.pendingIds(g).some(id=>{const p=E.P(g,id);return p&&p.cpu}))return;
   S.cpuTimer=setTimeout(()=>{S.cpuTimer=null;const g2=S.game;if(!g2)return;
+    const dm=E.pendingIds(g2).map(id=>E.P(g2,id)).find(p=>p&&p.tutDummy);
+    if(dm){hostApply(dm.id,null,()=>tutDummyAct(g2,dm.id),"練習相手");broadcast();return}
     const id=CPU.step(E,g2,(pid,a,fn)=>hostApply(pid,a,fn,a?actLabel(pid,a):`${pname(pid)}の代わりに進める`));
     if(id)broadcast()},cpuDelay(g));
 }
@@ -543,8 +575,12 @@ function renderTitle(){
   $("#app").innerHTML=`
   <h1>IMUKAT <span class="sub">${esc(VERSION)}</span></h1>
   <div class="sub">探偵1人と怪盗集団が、互いの位置を隠したまま建物の中で駆け引きするボードゲームのテスト版です。</div>
+  <div class="panel tutcoach">
+    <div class="row"><span class="tutface">🎩</span><div class="grow"><b>はじめての人へ：チュートリアル</b><div class="sub">実際のゲーム画面を操作しながら、怪盗と探偵の遊び方を練習できます（約10〜15分）。光っているボタンやマスを押して進めます。</div></div></div>
+    <div class="row" style="margin-top:8px"><button class="primary" id="btut">🎓 チュートリアルを始める</button><button id="btutd">探偵編から</button></div>
+  </div>
   <div class="panel row" style="justify-content:space-between">
-    <div><b>はじめての人へ</b><div class="sub">5分で読めるかんたんルールと、表や図つきのくわしいルールがあります。</div></div>
+    <div><b>ルールを読む</b><div class="sub">5分で読めるかんたんルールと、表や図つきのくわしいルールがあります。</div></div>
     <div class="row"><button class="primary" id="brules_easy">📖 かんたんルール</button><button id="brules_full">くわしいルール</button></div>
   </div>
   <div class="panel">
@@ -570,6 +606,7 @@ function renderTitle(){
   $("#blocal").onclick=()=>localStart(+$("#lnum").value);
   if($("#blocalres"))$("#blocalres").onclick=()=>{S.mode="local";S.code="LOCAL";S.hist=[];S.game=store.get("imukat_local");S.seat=E.pendingIds(S.game)[0]||"P1";broadcast()};
   $("#brules0").onclick=()=>openRules();
+  $("#btut").onclick=()=>tutStart(0);$("#btutd").onclick=()=>tutStart(TUT.findIndex(s=>s.half==="探偵編"));
   $("#brules_easy").onclick=()=>openRules("easy");
   $("#brules_full").onclick=()=>openRules("full");
 }
@@ -645,14 +682,14 @@ function nmc(k){if(k==null||k<0)return "-";const n=E.nm(k);return `<b class="ac 
 function render(){
   const v=V();if(!v){renderTitle();return}
   let h=`<div class="row"><h1 class="grow">IMUKAT <span class="sub">${esc(VERSION)}</span></h1><span class="sub">${S.mode==="local"?"1台モード":"部屋 "+esc(S.code)}</span></div>`;
-  if(S.mode==="local"){
+  if(S.mode==="local"&&!S.tut){
     const pend=v.pending||[];
     h+=`<div class="tabs">${S.game.players.map(p=>`<button class="${p.id===S.seat?"on primary":""}" data-seat="${p.id}">${p.cpu?"🤖":""}${esc(p.name)}${p.det?"🕵":""}${pend.includes(p.id)?" ●":""}</button>`).join("")}</div><div class="sub">● は操作待ちの人。切り替えると、その人の画面（その人に見える情報だけ）になります。</div>`;
   }
   if(S.stale)h+=`<div class="panel warn"><b>部屋を作った人の画面と通信できていません。</b><div class="sub">作った人の画面が閉じている・スリープしている可能性があります。自動で再接続を試しています。</div><div class="row" style="margin-top:6px"><button class="primary" id="brecon">今すぐ再接続</button></div></div>`;
   if(v.phase!=="lobby")h+=headerHTML(v);
   if(S.timer&&v.phase==="play")h+=`<div class="timerbar"><span id="timerbadge">⏱</span><small class="sub">${v.stage==="thief"?"怪盗":"探偵"}のターンの制限時間 ${S.timer.sec}秒（時間切れになると、まだの人はその場に留まって何もしません）</small></div>`;
-  if(isHost()&&v.phase!=="lobby")h+=hostMenuHTML(v);
+  if(isHost()&&v.phase!=="lobby"&&!S.tut)h+=hostMenuHTML(v);
   if(v.phase==="lobby")h+=renderLobby(v);
   else if(v.phase==="setup")h+=renderSetup(v);
   else if(v.phase==="play")h+=renderPlay(v);
@@ -663,6 +700,7 @@ function render(){
   bind();
   try{checkMoveDice(v)}catch(e){console.error(e)}
   try{showNotes()}catch(e){console.error(e)}
+  try{if(S.tut){const f=$("#app").firstElementChild;if(f)f.insertAdjacentHTML("afterend",tutPanelHTML());tutBind();tutTick()}}catch(e){console.error(e)}
 }
 function headerHTML(v){
   const me=pl(v.me);
@@ -1103,7 +1141,329 @@ function openGive(){
   const d=dlg(`<h2 style="margin-top:0">🤝 仲間に渡す</h2>${opts.length?mates.map(m=>`<div class="card">${chip(m.id)} に渡す<div class="acts">${opts.map(o=>`<button data-gto="${m.id}" data-gk="${o.k}" data-gv="${o.val}">${esc(o.label)}</button>`).join("")}</div></div>`).join(""):`<div class="sub">渡せるものがありません</div>`}`);
   d.querySelectorAll("[data-gto]").forEach(b=>b.onclick=()=>{d.close();const a={kind:"give",to:b.dataset.gto};a[b.dataset.gk]=b.dataset.gv;doAct(a)});
 }
+
+/* ================= チュートリアル（実際のゲーム画面で練習） =================
+   SkyPirates と同じ作り：画面の上に「ガイド」の枠が出て、次にやることを案内する。
+   説明はポップアップ。押してほしいボタン・マスだけを明るく光らせ、ほかは暗くする。
+   セクションごとに、その練習ができる状態をその場で作る（目次から好きなところへ飛べる）。
+   練習相手（CPU）は何もしない（探偵はすぐターンを終え、怪盗はその場に留まる）。サイコロの目は台本どおりに出す。 */
+const TUT_DONE_KEY="imukat_tut_done";
+const TP=s=>E.parse(s);
+const TK={D13:TP("D-13"),C7:TP("C-7"),H6:TP("H-6"),H15:TP("H-15"),H16:TP("H-16"),E1:TP("E-1"),E7:TP("E-7"),B10:TP("B-10"),B6:TP("B-6"),B8:TP("B-8"),B12:TP("B-12"),G11:TP("G-11"),F4:TP("F-4"),G13:TP("G-13")};
+const TUT_TR=[["high",0,"F-11"],["mid",0,"B-6"],["mid",1,"G-6"],["low",0,"C-7"],["mid",2,"E-14"],["low",1,"A-12"]];
+const TUT_PARTS=[["A-11","uniform"],["B-14","mask"],["D-7","badge"],["C-14","baton"],["E-11","uniform"],["F-14","mask"],["G-3","badge"],["H-6","baton"]];
+const tutG=()=>S.game, tutMe=()=>S.game&&E.P(S.game,"P1");
+const tutTh=()=>{const m=tutMe();return m&&m.th}, tutTp=()=>{const t=tutTh();return (t&&t.tp)||{}};
+const tutDet=()=>{const m=tutMe();return m&&m.det}, tutDtp=()=>{const d=tutDet();return (d&&d.tp)||{}};
+/* 説明の部品 */
+const tFlow=items=>`<div class="tflow">${items.map((x,i)=>(i?`<span class="ar">→</span>`:"")+`<div class="st"><div class="ic">${x[0]}</div><div class="t">${x[1]}</div>${x[2]?`<div class="d">${x[2]}</div>`:""}</div>`).join("")}</div>`;
+const tCards=items=>tFlow(items).replace(/<span class="ar">→<\/span>/g,"");
+const tPm=rows=>`<div class="tpm">${rows.map(([ic,t])=>`<div class="ic">${ic}</div><div>${t}</div>`).join("")}</div>`;
+const tDice=t=>`<span class="tdice">${[1,2,3,4,5,6].map(f=>`<i class="${f>=t?"hit":""}">${f}</i>`).join("")}</span>`;
+const tRange=(n,cap)=>{let h="";for(let r=-2;r<=2;r++)for(let c=-2;c<=2;c++){const d=Math.abs(r)+Math.abs(c);h+=`<i class="${d===0?"me":d<=n?"hit":""}">${d===0?"🕵":""}</i>`}return `<figure><div class="tmini" style="grid-template-columns:repeat(5,20px)">${h}</div><figcaption>${cap}</figcaption></figure>`};
+const tTime=()=>`<div class="ttime"><span class="c">2ターン目<br>📞 呼ぶ</span><span>3<br>✈ 飛行中<br><small>探偵に知らせ</small></span><span class="o">4<br>🚁 乗れる</span><span class="o">5<br>🚁 乗れる</span><span class="x">6<br>帰る</span></div>`;
+const tFp=()=>`<div class="tfpr"><span><i style="background:var(--tpc)"></i>濃い＝1ターン前</span><span><i style="background:var(--tpc);opacity:.35"></i>薄い＝2ターン前</span><span><i></i>その次は消える</span></div>`;
+
+/* ---------- 練習用のゲームを作る ---------- */
+function tutDummy(g,id,name){const p=E.newPlayer(id,name);p.cpu="easy";p.tutDummy=true;p.token="cpu";g.players.push(p);return p}
+function tutBuild(mode){
+  clearTimeout(S.cpuTimer);S.cpuTimer=null;
+  const g=E.newGame();Object.assign(g.opt,{rounds:1,thiefTimer:false,detTimer:false,detOrder:"order",skillMode:"draft",shop:true,release:true,items:true,skills:true});
+  const me=E.newPlayer("P1","あなた");me.token="local";
+  if(mode==="det"){g.players.push(me);tutDummy(g,"C1","赤の怪盗");tutDummy(g,"C2","緑の怪盗")}
+  else{tutDummy(g,"C1","練習の探偵");g.players.push(me)}
+  E.safeApply(g,null,null,()=>E.startGame(g));
+  // 財宝と変装パーツは決まった場所に置く
+  const b=E.bld(g);
+  g.tr=TUT_TR.slice(0,g.tr.length).map(([rank,ni,s],i)=>{const k=TP(s);return {id:"t"+i,rank,name:b.tnames[rank][ni],value:E.TR[rank].value,need:E.TR[rank].need,target:E.TR[rank].target,k,floor:k>>6,stage:0,fails:0,alarm:false,decoy:false,taken:false,holder:null,secured:false}});
+  g.parts=TUT_PARTS.map(([s,type],i)=>({id:"p"+i,type,k:TP(s),taken:false}));
+  g.players.forEach(p=>{if(p.th){p.th.items=p.id==="P1"?["rope","oil"]:[];p.th.notice="early"}
+    if(p.det)p.det.offer=["sense","floor","ask","sprint","net","alarmdev"]});
+  if(mode==="det"){E.P(g,"C1").tutStart=TK.D13;E.P(g,"C2").tutStart=TK.G13}else E.P(g,"C1").tutStart=TK.E7;
+  S.game=g;S.seat="P1";S.mode="local";S.code="TUT";S.hist=[];S.ui={};S._die={};
+  return g;
+}
+/* 練習相手の動き：準備は決まった場所で、ゲーム中は何もしない */
+function tutDummyAct(g,pid){const p=E.P(g,pid);
+  if(g.phase==="setup"){
+    if(p.det&&!p.det.ready)return E.applyAction(g,pid,{kind:"setupDet",k:p.tutStart,skills:p.det.offer.slice(0,4)});
+    if(p.th&&p.th.declared==null)return E.applyAction(g,pid,{kind:"declare",yes:false,start:p.tutStart});
+    return null}
+  return E.proxyAct(g,pid);
+}
+/* 準備を済ませて、決まった場面を作る */
+function tutPlay(mode,o){
+  const g=tutBuild(mode);
+  for(const p of g.players)if(p.tutDummy)E.safeApply(g,p.id,null,()=>tutDummyAct(g,p.id));
+  const me=tutMe();
+  if(mode==="det")E.safeApply(g,"P1",{kind:"setupDet",k:TK.B10,skills:["sense","floor","ask","sprint"]});
+  else E.safeApply(g,"P1",{kind:"declare",yes:false,start:TK.D13});
+  if(o)o(g,me);
+  return g;
+}
+function tutThiefAt(turn,k,o){return tutPlay("thief",(g,me)=>{const th=me.th;g.turn=turn;th.k=k;th.tp={done:false,roll:null,stay:false,dest:null,use:{}};
+  const c7=g.tr.find(t=>t.k===TK.C7);c7.taken=true;c7.stage=1;c7.holder="P1";th.loot=[c7.id];
+  if(o)o(g,me,th)})}
+const tutPr=(pid,k,age)=>({pid,k,age});
+/* 目次から途中のセクションへ飛んだときも、その場面を作る */
+function tutT1(){const g=S.game,t=tutTh();if(!(g&&g.phase==="play"&&g.turn===1&&g.stage==="thief"&&t&&t.k===TK.D13&&t.tp&&!t.tp.done))tutPlay("thief");return tutTh()}
+function tutShoes(used){const t=tutT1(),me=tutMe();if(!t.tp.bought){me.money-=E.ITEMS.shoes.shop;t.tp.bought="shoes";t.items.push("shoes")}
+  if(used&&!t.tp.use.shoes){t.tp.use.shoes=true;t.items=t.items.filter(x=>x!=="shoes")}}
+function tutClue(force){const g0=S.game;if(!force&&g0&&g0.phase==="play"&&g0.stage==="det"&&g0.turn===5&&tutDet())return;
+  if(!(g0&&g0.phase==="play"&&tutDet()))tutPlay("det");
+  const g=S.game;const d=tutDet();const c1=E.P(g,"C1"),c2=E.P(g,"C2");
+  g.turn=5;g.stage="det";g.step=1;d.k=TK.B10;d.tp={roll:null,stay:false,dest:null};d.cd={};d.captured=[];d.capN=0;d.capBy={};
+  c1.th.k=TK.B6;c2.th.k=TK.G11;[c1,c2].forEach(p=>{p.th.status="active";p.th.tp={done:true,roll:0,stay:true,dest:p.th.k,use:{},act:"none"}});
+  g.prints=[tutPr("C1",TK.B8,0),tutPr("C1",TK.B12,1)];
+  const t=g.tr.find(x=>x.k===TK.B6);t.fails=2;t.alarm=true;g.tutDice=[3,1]}
+
+/* ---------- 台本 ---------- */
+const TUT=[
+ /* はじめに */
+ {half:"はじめに",sec:"ようこそ",face:"🎩",setup:()=>tutBuild("thief"),pop:()=>`<h3>🎩 ようこそ、IMUKATへ</h3>
+  <p>わしは怪盗集団「IMUKAT」のボス。今夜は、<span class="tk">実際のゲーム画面</span>で遊び方を教えよう。</p>
+  ${tCards([["🕵","探偵（1人）","怪盗を<b>捕まえて</b>稼ぐ"],["🎩","怪盗（3〜5人）","財宝を<b>盗んで脱出</b>して稼ぐ"]])}
+  <p>お互いの位置は<span class="tw">見えない</span>。足跡や手がかりから、相手の動きを読み合うのじゃ。</p>
+  <p>ゲームが終わったとき<span class="tk">いちばんお金を持っている人</span>の勝ち。全員が1回ずつ探偵をする。</p>
+  ${tFlow([["🗺","準備","スタート地点など"],["🎩","怪盗のターン","全員同時"],["🕵","探偵のターン","2回動く"],["💰","精算","12ターンまで"]])}
+  <div class="sub">画面の上の「🎩 ボス」の枠に、次にやることが出る。<b>光っているボタンやマス</b>を押して進めるのだ。「目次」から好きなところへ飛べるし、「説明」で読み直せるぞ。</div>`},
+ /* 怪盗：準備 */
+ {half:"怪盗編",sec:"準備：スタート地点と予告状",face:"🎩",setup:()=>{const g=S.game;if(!g||g.phase!=="setup"||!tutTh())tutBuild("thief")},pop:()=>`<h3>🚪 スタート地点を選ぶ</h3>
+  <p>まずは<span class="tk">怪盗</span>として遊んでみよう。美術館に入る場所を選ぶ。</p>
+  ${tPm([["裏","<b>裏口</b> A-2"],["正","<b>正面ゲート</b> D-13・D-14"],["窓","<b>2階の窓</b> F-4・G-13"]])}
+  <p>どこから入ったかは<span class="tw">探偵には見えない</span>。マップの「正・裏・窓・階・屋」の字は、出口や階段の印じゃ。</p>`,
+  fk:"tstart",task:"「正面ゲート D-13」のボタンを押そう（マップのマスでもOK）",done:()=>S.ui.tstart===TK.D13},
+ {half:"怪盗編",sec:"準備：スタート地点と予告状",face:"🎩",pop:()=>`<h3>📜 予告状</h3>
+  <p>怪盗には<span class="tk">予告状</span>が1枚配られる。あなたのは「<b>電光石火</b>：8ターン目までに脱出する」。</p>
+  ${tCards([["📢","予告する",`公開。達成で<b>${E.MONEY.noticeOpen}万円</b><br>失敗すると探偵に${E.MONEY.block}万円`],["🤫","予告しない",`伏せる。達成で<b>${E.MONEY.noticeHidden}万円</b>`]])}
+  <p>予告状は<span class="tk">財宝を持って脱出</span>したときだけ達成になる。アイテムも2枚配られているぞ（右の🃏で見られる）。</p>`,
+  fk:"declare",task:"「予告する」か「予告しない」を押そう",done:()=>{const t=tutTh();return t&&t.declared!=null}},
+ /* 怪盗：1ターン目 */
+ {half:"怪盗編",sec:"1ターン目：画面の見かた",face:"🎩",setup:()=>{const g=S.game;if(!(g&&g.phase==="play"&&g.turn===1&&tutTh()&&tutTh().k===TK.D13))tutPlay("thief")},pop:()=>`<h3>👀 画面の見かた</h3>
+  <p>ゲームが始まった。いちばん上の枠に<span class="tk">ラウンド・ターン・いまの番</span>、その下に<b>あなたのパネル</b>（現在地・財宝・変装パーツ・ヘリ）がある。</p>
+  <p>マップの印：</p>
+  ${tPm([["高普安","<b>財宝</b>（高いほど開けにくい）"],["服面証棒","<b>変装パーツ</b>（4種類）"],["●","<b>足跡</b>（2ターン目から残る）"]])}
+  <p>右はしのボタン：📜予告状・🃏アイテム・💰みんなの所持金・📋記録・📖ルール。</p>`,
+  fk:"next",task:"画面をひととおり見たら「次へ」",next:true},
+ {half:"怪盗編",sec:"1ターン目：アイテムを買う",face:"🎩",setup:()=>tutT1(),pop:()=>`<h3>🛒 ターンの最初に買い物</h3>
+  <p>怪盗のターンは<span class="tk">全員同時</span>。流れはこうじゃ。</p>
+  ${tFlow([["🛒","買い物","したい人だけ"],["🎲","サイコロ","or 留まる"],["🚶","移動","出た目以内"],["✋","行動1つ","→確定"]])}
+  <p>アイテムは<span class="tk">サイコロを振る前</span>だけ、1ターンに1つ買える。近くの財宝「銀の燭台」（C-7）まで<b>4マス</b>。出目に＋2する<b>俊足シューズ</b>（100万円）を買おう。</p>`,
+  fk:"shop",task:"「🛒 アイテムを買う」→ 俊足シューズの「買う」を押そう",done:()=>tutTp().bought==="shoes"},
+ {half:"怪盗編",sec:"1ターン目：アイテムを使う",face:"🎩",setup:()=>tutShoes(false),pop:()=>`<h3>🃏 アイテムを使う</h3>
+  <p>買ったアイテムは、右の<span class="tk">🃏 アイテム</span>から使う。俊足シューズは<span class="tw">サイコロの前</span>に使うのじゃ。</p>`,
+  fk:"useShoes",task:"右の「🃏 アイテム」→ 俊足シューズの「使う」を押そう",done:()=>!!(tutTp().use||{}).shoes},
+ {half:"怪盗編",sec:"1ターン目：サイコロと移動",face:"🎩",setup:()=>{tutShoes(true);S.game.tutDice=[2]},pop:()=>`<h3>🎲 サイコロを振って動く</h3>
+  <p>出た目の数まで<span class="tk">縦か横</span>に進める（斜めはダメ・手前で止まってもOK）。動かずに「その場に留まる」もできる。</p>
+  <p class="tw">探偵のいるマスに止まると、鉢合わせで捕まる！ 探偵の位置は見えないから気をつけよ。</p>`,
+  fk:"goC7",task:"「🎲 サイコロを振る」→ 光っているマスから <b>C-7（安＝銀の燭台）</b> を押そう",done:()=>tutTp().dest===TK.C7},
+ {half:"怪盗編",sec:"1ターン目：セキュリティ解除",face:"🎩",setup:()=>{const t=tutTh();if(!(t&&t.tp&&t.tp.dest===TK.C7&&!t.tp.done)){tutShoes(true);const tp=tutTh().tp;tp.die=2;tp.roll=4;tp.dest=TK.C7}S.game.tutDice=[5]},pop:()=>`<h3>🔓 行動を選んで確定</h3>
+  <p>移動したら<span class="tk">行動を1つ</span>選ぶ。財宝のマスでは<b>セキュリティ解除</b>。サイコロで当たり目が出れば解除が進む。</p>
+  ${tPm([["高",`${tDice(E.TR.high.target)} ${E.TR.high.need}段階・${E.TR.high.value}万円`],["普",`${tDice(E.TR.mid.target)} ${E.TR.mid.need}段階・${E.TR.mid.value}万円`],["安",`${tDice(E.TR.low.target)} ${E.TR.low.need}段階・${E.TR.low.value}万円`]])}
+  <p class="tw">1つの財宝で失敗が2回になると🚨警報が鳴り、場所が探偵にばれる。</p>`,
+  fk:"confUnlock",task:"「🔓 セキュリティ解除」を選んで「✅ この行動で確定」を押そう",done:()=>{const t=tutTh();return t&&t.loot.length>0}},
+ {half:"怪盗編",sec:"1ターン目：結果と探偵のターン",face:"🎩",setup:()=>{const t=tutTh();if(!(t&&t.loot.length))tutThiefAt(2,TK.C7)},when:()=>S.game.stage==="thief"&&S.game.turn===2,pop:()=>`<h3>💎 財宝ゲット！</h3>
+  <p>行動の結果は<span class="tk">お知らせ</span>で出る（📋記録でも見られる）。財宝は<b>持って脱出</b>すると、怪盗全員で<span class="tk">山分け</span>じゃ。</p>
+  <p>怪盗のターンのあとは<b>探偵のターン</b>。探偵は1人で<span class="tk">2回</span>動いて、止まったマスで捕縛したり、張り込んだりする。いまは練習なので、探偵は何もせずに終わったぞ。</p>
+  <p>2ターン目からは、<span class="tk">出発したマスに自分の色の足跡</span>が残る。</p>${tFp()}`},
+ /* 怪盗：2ターン目 */
+ {half:"怪盗編",sec:"2ターン目：ヘリを呼ぶ",face:"🎩",setup:()=>{const g=S.game,t=tutTh();if(!(g.phase==="play"&&g.turn===2&&g.stage==="thief"&&t&&t.k===TK.C7&&t.loot.length))tutThiefAt(2,TK.C7)},pop:()=>`<h3>🚁 ヘリを呼ぶ</h3>
+  <p>財宝を持ったら脱出を目指す。基本は<span class="tk">ヘリ</span>。1ラウンドに1回、いつでも呼べる（行動に数えない）。</p>${tTime()}
+  <p>呼んだ<span class="tk">2ターン後</span>に屋上階段（E-1・H-16）に着き、<b>2ターン</b>待ってくれる。<span class="tw">呼んだことは次の探偵のターンに探偵へ知らされる</span>から、待ち伏せに注意じゃ。</p>`,
+  fk:"heli",task:"「🚁 ヘリを呼ぶ」を押そう",done:()=>{const t=tutTh();return t&&t.heliCall!=null}},
+ {half:"怪盗編",sec:"2ターン目：階段で2階へ",face:"🎩",setup:()=>{const g=S.game,t=tutTh();if(!(g.phase==="play"&&g.turn===2&&g.stage==="thief"&&t&&t.k===TK.C7&&t.heliCall!=null))tutThiefAt(2,TK.C7,(g,me,th)=>{th.heliCall=2});S.game.tutDice=[4]},pop:()=>`<h3>🪜 階段と変装パーツ</h3>
+  <p>屋上は2階。<span class="tk">階段</span>（B-9⇔F-9・C-8⇔G-8）は、上の階の階段まで<b>1マス</b>と数える。</p>
+  <p>通り道の<span class="tk">変装パーツ</span>も拾おう。4種類のうち<b>${S.game.opt.partsNeed}種類</b>集めて正面ゲートに止まると<b>変装脱出</b>（ボーナス${E.MONEY.disguise}万円）。ヘリがだめなときの備えになる。</p>`,
+  fk:"goH6",task:"「🎲 サイコロを振る」→ <b>H-6（棒＝警棒）</b>を押す →「拾う」にチェックのまま「✅ この行動で確定」",done:()=>S.game.turn>=3&&S.game.stage==="thief"},
+ /* 怪盗：3〜4ターン目 */
+ {half:"怪盗編",sec:"3ターン目：屋上のそばへ",face:"🎩",setup:()=>{const g=S.game,t=tutTh();if(!(g.turn===3&&g.stage==="thief"&&t&&t.k===TK.H6))tutThiefAt(3,TK.H6,(g,me,th)=>{th.heliCall=2;th.parts={baton:1};g.parts.find(p=>p.k===TK.H6).taken=true;g.prints=[tutPr("P1",TK.C7,0)]});S.game.tutDice=[3]},pop:()=>`<h3>👣 足跡と、探偵への知らせ</h3>
+  <p>マップの C-7 に、あなたの<span class="tk">足跡</span>が残っている。探偵にも見えるから、推理の手がかりにされるぞ。</p>
+  <p>探偵には<span class="tw">「ヘリの音が近づいている」</span>と、誰が呼んだかが知らされた。ヘリが着くのは4ターン目。今のうちに<b>屋上階段のとなり</b>まで行こう。</p>
+  <p>まだ建物にいる怪盗<b>全員</b>がヘリを呼ぶと、最後の手段の<span class="tk">裏口</span>（A-2）も開く（変装していれば出られる）。今は怪盗があなた1人なので、もう開いているぞ。</p>`,
+  fk:"goH15",task:"「🎲 サイコロを振る」→ <b>H-15</b>（屋上階段H-16のとなり）→「✅ この行動で確定」",done:()=>S.game.turn>=4&&S.game.stage==="thief"},
+ {half:"怪盗編",sec:"4ターン目：ヘリで脱出",face:"🎩",setup:()=>{const g=S.game,t=tutTh();if(!(g.turn===4&&g.stage==="thief"&&t&&t.k===TK.H15))tutThiefAt(4,TK.H15,(g,me,th)=>{th.heliCall=2;th.parts={baton:1};g.parts.find(p=>p.k===TK.H6).taken=true;g.prints=[tutPr("P1",TK.H6,0),tutPr("P1",TK.C7,1)]});
+   const g2=S.game;const d=g2.players.find(p=>p.det);d.det.k=TK.E1;g2.tutDice=[1]},pop:()=>`<h3>🚁 ヘリが着いた！</h3>
+  <p>マップの屋上階段に🚁が出ている。<span class="tk">止まれば脱出</span>じゃ。</p>
+  <p>ただし探偵がどちらかの屋上で<span class="tw">待ち伏せ</span>しているかもしれん。屋上階段は E-1 と H-16 の2つ。近いのは H-16 じゃ。</p>`,
+  fk:"goH16",task:"「🎲 サイコロを振る」→ <b>H-16</b> →「✅ この行動で確定」で脱出！",done:()=>{const t=tutTh();return t&&t.status==="escaped"}},
+ {half:"怪盗編",sec:"答え合わせと精算",face:"🎩",setup:()=>{if(S.game.phase==="roundEnd"&&tutTh())return;const g=S.game,t=tutTh();if(!(g.phase==="play"&&g.turn===4&&t&&t.k===TK.H15&&t.tp&&!t.tp.done))tutThiefAt(4,TK.H15,(g,me,th)=>{th.heliCall=2;th.parts={baton:1};g.parts.find(p=>p.k===TK.H6).taken=true;g.prints=[tutPr("P1",TK.H6,0),tutPr("P1",TK.C7,1)]});const g2=S.game;g2.players.find(p=>p.det).det.k=TK.E1;g2.tutDice=[1];["roll",{kind:"dest",k:TK.H16},{kind:"confirm",act:"none",pick:false}].forEach(a=>E.safeApply(g2,"P1",typeof a==="string"?{kind:a}:a))},when:()=>S.game.phase==="roundEnd",pop:()=>`<h3>✅ 脱出成功！</h3>
+  <p>ラウンドが終わると、<span class="tk">全員の位置</span>が見えるようになる。マップを見てみよ。探偵は<b>もう一方の屋上 E-1</b> で待ち伏せしていた。E-1 に行っていたら、<span class="tw">鉢合わせで捕まっていた</span>ところじゃ。</p>
+  <p>お金は<span class="tk">ラウンドの終わり</span>にまとめて精算する（表の「山分け」「予告」「華麗さ」など）。</p>
+  ${tPm([["💎","<b>山分け</b>：脱出して持ち出した財宝を、怪盗全員で等分"],["✨",`<b>華麗さ</b>：財宝を持って早く脱出するほど多い（〜5ターン目 ${E.MONEY.flair[0]}万円）`],["📜","<b>予告状</b>：達成すれば（電光石火なら8ターン目までに脱出）"]])}`,
+  fk:"next",task:"精算の表とマップを見たら「次へ」",next:true},
+ /* 怪盗：捕まったら */
+ {half:"怪盗編",sec:"捕まったら",face:"🎩",setup:()=>{tutThiefAt(5,TK.G11,(g,me,th)=>{th.status="captured";th.capK=TK.G11;th.tp={done:false,roll:null,stay:true,dest:th.k,use:{},captured:true,tried:false};g.players.find(p=>p.det).det.k=TK.G11;g.tutDice=[6]})},pop:()=>`<h3>⛓ 捕まってしまったら</h3>
+  <p>ここは練習用の場面。あなたは G-11 で捕まっている。捕まると動けないが、<span class="tk">抜け出す方法</span>がある。</p>
+  ${tPm([["🎲",`<b>抜け出しサイコロ</b>：毎ターン1回、<span class="tn">6</span>が出れば自力で抜け出せる（＋${E.MONEY.breakout}万円）`],["💴",`<b>保釈</b>：${E.MONEY.release}万円を<span class="tw">探偵に</span>払ってすぐ抜け出す（1ラウンド1回）`],["🤝","<b>仲間の解放作業</b>：仲間がこのマスで作業すると、次のターンの始めに解放"],["🪢","<b>縄抜け</b>（アイテム）：使えば確実に抜け出せる"]])}
+  <p class="tw">捕まったままラウンドが終わると、怪盗全員がペナルティを払う。</p>`,
+  fk:"brk",task:"「🎲 抜け出しに挑戦」を押そう",done:()=>{const t=tutTh();return t&&t.status==="active"}},
+ {half:"怪盗編",sec:"捕まったら",face:"🎩",pop:()=>`<h3>🛡 抜け出した直後</h3>
+  <p><span class="tg">6が出た！</span> 抜け出した怪盗のターンは、<span class="tk">捕まっていたマスにいる限り</span>、探偵と同じマスでも捕まらない。</p>
+  <p class="tw">でも留まっていると、続く探偵のターンに「捕縛」されれば、また捕まる。逃げるなら動くのじゃ。</p>
+  <p>怪盗編はここまで。次は<b>探偵</b>をやってみよう。</p>`},
+ /* 探偵編 */
+ {half:"探偵編",sec:"探偵の準備",face:"👮",setup:()=>{const g=S.game;if(!(g&&g.phase==="setup"&&tutDet()))tutBuild("det")},pop:()=>`<h3>👮 今度は探偵だ</h3>
+  <p>本官は警部。ここからは<span class="tk">探偵</span>の練習だ。探偵には<span class="tw">怪盗の位置が見えない</span>。</p>
+  <p>準備では、配られた<b>6つのスキルから4つ</b>を選び、<b>1階か2階の何もないマス</b>からスタート地点を選ぶ（自分だけが知っている）。</p>
+  ${tFlow([["🔍","スキルを4つ","6つから選ぶ"],["📍","スタート地点","何もないマス"],["✅","準備完了",""]])}`,
+  fk:"detSetup",task:"スキルを4つ（<b>気配察知</b>は必ず）選び、マップの <b>B-10</b> を押して「準備完了」",done:()=>{const d=tutDet();return d&&d.ready}},
+ {half:"探偵編",sec:"手がかりを読む",face:"👮",setup:()=>tutClue(true),pop:()=>`<h3>🔎 手がかりを読む</h3>
+  <p>5ターン目、探偵のターン。あなたは B-10 にいる。マップの手がかりを見てみよう。</p>
+  ${tPm([["●","<b>足跡</b>：赤の怪盗のもの。B-8 が濃い（1ターン前）、B-12 が薄い（2ターン前）"],["🚨","<b>警報</b>：B-6 の「普（月下の貴婦人）」で警報が鳴っている"]])}
+  <p>怪盗は B-12 → B-8 と動いて、警報の鳴った財宝のあたりにいそうだ。</p>`,
+  fk:"next",task:"足跡（●）と警報の財宝を確かめたら「次へ」",next:true},
+ {half:"探偵編",sec:"スキルを使う",face:"👮",setup:()=>tutClue(),pop:()=>`<h3>🔍 スキル</h3>
+  <p>選んだスキルは、右の<span class="tk">🔍 スキル</span>から自分のターン中いつでも使える。使うと決まったターン数<b>休み</b>になる。</p>
+  <p><b>気配察知</b>：今いるマスから<span class="tn">2マス以内</span>（同じフロアで縦横に数える）に怪盗がいるか分かる。</p>`,
+  fk:"sense",task:"右の「🔍 スキル」→ 気配察知の「使う」を押そう",done:()=>{const d=tutDet();return d&&(d.cd.sense||0)>0}},
+ {half:"探偵編",sec:"移動して捕縛",face:"👮",setup:()=>{tutClue();S.game.tutDice=[3,1]},pop:()=>`<h3>🫳 捕縛と張り込み</h3>
+  <p>近くにいる！ 探偵は<span class="tk">1ターンに2回</span>「サイコロ→移動→行動」をする。</p>
+  <div class="tfig">${tRange(0,"🫳 捕縛：止まったマスだけ")}${tRange(1,"👁 張り込み：上下左右1マスも")}</div>
+  <p><b>捕縛</b>：止まったマスに怪盗がいれば捕まえる。<b>張り込み</b>：留まったときだけ。次の怪盗のターンの終わりに、上下左右1マスの怪盗も捕まえる。</p>
+  <p class="tw">怪盗のいるマスを通り過ぎても捕まえられない。止まったマスだけが判定される。</p>`,
+  fk:"capB6",task:"「🎲 サイコロを振る」→ <b>B-6</b> を押す →「🫳 捕縛する」",done:()=>E.P(S.game,"C1").th.status==="captured"},
+ {half:"探偵編",sec:"張り込み",face:"👮",setup:()=>{const c=E.P(S.game,"C1");if(c&&c.th&&c.th.status==="captured"&&S.game.stage==="det")return;tutClue(true);const g=S.game;["roll",{kind:"dest",k:TK.B6},{kind:"act",act:"capture"}].forEach(a=>E.safeApply(g,"P1",typeof a==="string"?{kind:a}:a))},pop:()=>`<h3>🎯 捕縛成功！</h3>
+  <p>赤の怪盗を捕まえた。ラウンドの終わりに捕まったままなら、1人<span class="tn">${E.MONEY.endCap}万円</span>。捕まえた回数でも<span class="tn">${E.MONEY.capture}万円</span>ずつ入る。</p>
+  <p>2回目の行動だ。仲間が助けに来るかもしれないので、ここで<span class="tk">張り込み</span>してみよう。張り込みは<b>「その場に留まる」</b>を選んだときだけできる。</p>`,
+  fk:"amb",task:"「その場に留まる」→「👁 張り込み」を押そう",done:()=>{const d=tutDet();return S.game.turn>=6||S.game.stage!=="det"||(d&&d.ambush!=null)}},
+ {half:"探偵編",sec:"ラウンドの終わり",face:"👮",setup:()=>{if(!tutDet())tutPlay("det")},when:()=>S.game.stage==="det"||S.game.phase!=="play",last:true,pop:()=>`<h3>🏁 ラウンドの終わり</h3>
+  <p>怪盗<b>全員</b>が、次のどれかになったらラウンド終了だ。</p>
+  ${tCards([["✅","脱出成功","財宝なしでもOK"],["⛓","捕縛","捕まったまま"],["⌛","脱出失敗","12ターン終了"]])}
+  <p>お金を精算して<span class="tk">探偵を交代</span>（まだ探偵をしていない人のうち、所持金がいちばん少ない人）。全員が1回ずつ探偵をしたら<b>ゲーム終了</b>。<span class="tk">いちばんお金が多い人の勝ち</span>だ！</p>
+  <p class="tg">これでチュートリアルは終わり。細かいルールは📖ルールで確かめられる。</p>`}
+];
+const TUT_SECS=(()=>{const o=[];TUT.forEach((s,k)=>{if(!o.length||o[o.length-1].sec!==s.sec)o.push({sec:s.sec,half:s.half,k})});return o})();
+const tutStep=()=>S.tut&&TUT[S.tut.k];
+function tutStart(k0){clearTimeout(S.cpuTimer);S.cpuTimer=null;S.tut={k:k0||0,entered:false,popOpen:false,popDone:false};S.view=null;tutBuild("thief");broadcast()}
+function tutGo(k){if(!S.tut)return;try{$("#dlg").onclose=null;if($("#dlg").open)$("#dlg").close()}catch(e){}Object.assign(S.tut,{k,entered:false,popOpen:false,popDone:false,scrolledKey:""});setTimeout(()=>{if(S.tut)broadcast()},0)}
+function tutNext(){if(S.tut)tutGo(S.tut.k+1)}
+function tutQuit(){clearTimeout(S.cpuTimer);S.cpuTimer=null;S.tut=null;S.game=null;S.view=null;S.mode=null;S.code=null;S.ui={};try{$("#dlg").onclose=null;$("#dlg").close()}catch(e){}document.getElementById("notebox")?.remove();render()}
+function tutBusy(){return !!document.getElementById("dicebox")||!!document.getElementById("notebox")||$("#dlg").open}
+function tutPrevPop(k){for(let j=k-1;j>=0;j--)if(TUT[j].pop)return j;return -1}
+function tutShowPop(st,again){
+  const d=$("#dlg");const last=st.last&&!again;const pj=tutPrevPop(S.tut.k);
+  d.innerHTML=`<div class="tutpop">${st.pop()}</div><div class="row" style="margin-top:10px">${last?`<button class="primary grow" id="tutend">タイトルへ戻る</button><button class="grow" id="tutmenu2">目次から復習する</button>`:`${pj>=0&&!again?`<button class="grow" id="tutprev">◀ 前の説明</button>`:""}<button class="primary grow" id="dclose">${again?"閉じる":st.task?"やってみる":"次へ"}</button>`}</div>`;
+  d.onclose=null;if(!d.open)d.showModal();S.tut.popOpen=true;
+  if(last){try{localStorage.setItem(TUT_DONE_KEY,"1")}catch(e){}$("#tutend").onclick=()=>{d.close();tutQuit()};$("#tutmenu2").onclick=()=>{d.close();S.tut.popOpen=false;tutMenu()};return}
+  $("#dclose").onclick=()=>d.close();
+  d.onclose=()=>{d.onclose=null;if(!S.tut)return;S.tut.popOpen=false;if(again||st.task||st.next){render();return}tutNext()};
+  const pv=$("#tutprev");if(pv)pv.onclick=()=>{d.onclose=null;d.close();S.tut.popOpen=false;tutGo(tutSecStart(pj))};
+}
+function tutSecStart(k){const s=TUT[k].sec;let j=k;while(j>0&&TUT[j-1].sec===s)j--;return j}
+function tutMenu(){
+  const d=$("#dlg");let h=`<h3 style="margin-top:0">📖 目次</h3><div class="sub">練習したいところを選んでください。そこから順番に進みます。</div>`;let half="";
+  TUT_SECS.forEach(s=>{if(s.half!==half){half=s.half;h+=`<div style="margin-top:8px"><b>${esc(half)}</b></div>`}
+    h+=`<button class="${tutStep()&&tutStep().sec===s.sec?"on primary":""}" data-tsec="${s.k}" style="display:block;width:100%;margin:3px 0;text-align:left">${esc(s.sec)}</button>`});
+  d.innerHTML=h+`<div class="row" style="margin-top:8px"><button id="dclose">閉じる</button></div>`;d.onclose=null;if(!d.open)d.showModal();S.tut.popOpen=true;
+  $("#dclose").onclick=()=>{d.close();S.tut.popOpen=false;render()};
+  d.querySelectorAll("[data-tsec]").forEach(b=>b.onclick=()=>tutGo(+b.dataset.tsec));
+}
+function tutTick(){
+  const st=tutStep();if(!st||!S.game)return;
+  if(!S.tut.entered){
+    if(st.when&&!st.when()){clearTimeout(S.tut.retry);S.tut.retry=setTimeout(()=>{if(S.tut)render()},500);return}
+    S.tut.entered=true;if(st.setup){try{st.setup()}catch(e){console.error(e)}S.tut.popDone=false;setTimeout(()=>{if(S.tut)broadcast()},0);return}
+  }
+  if(S.tut.popOpen)return;
+  if(tutBusy()){clearTimeout(S.tut.retry);S.tut.retry=setTimeout(()=>{if(S.tut)render()},500);return}
+  if(st.pop&&!S.tut.popDone){S.tut.popDone=true;tutShowPop(st);return}
+  if(st.task&&st.done&&st.done())tutNext();
+  else if(!st.task&&!st.pop&&!st.last)tutNext();
+}
+function tutPanelHTML(){
+  const st=tutStep();if(!st)return "";
+  const txt=st.task&&(!st.pop||S.tut.popDone)&&!S.tut.popOpen?st.task:"説明を読んだら、次へ進もう";
+  const sn=TUT_SECS.findIndex(s=>s.sec===st.sec);
+  const lab=S.tut.focusLabel?`<div class="sub" style="margin-top:2px">👉 光っているところ：<b>${esc(S.tut.focusLabel)}</b></div>`:"";
+  return `<div class="panel tutcoach ingame"><div class="row"><span class="tutface">${st.face}</span><b class="grow">${st.face==="👮"?"警部":"ボス"}</b><button class="mini" id="tutmenu">目次</button>${st.pop?`<button class="mini" id="tutagain">説明</button>`:""}<button class="mini" id="tutquit">やめる</button></div>
+  <div class="sub">${esc(st.half)}：${esc(st.sec)}（${sn+1}/${TUT_SECS.length}）</div>
+  <div style="margin-top:4px">${txt}</div><div id="tutlab">${lab}</div>${st.next&&S.tut.popDone&&!S.tut.popOpen?`<div class="row" style="margin-top:6px"><button class="primary" id="tutnext">次へ</button></div>`:""}</div>`;
+}
+function tutBind(){
+  const on=(id,f)=>{const e=document.getElementById(id);if(e)e.onclick=f};
+  on("tutagain",()=>{const st=tutStep();if(st&&st.pop&&!$("#dlg").open)tutShowPop(st,true)});
+  on("tutmenu",()=>{if(!$("#dlg").open)tutMenu()});
+  on("tutnext",()=>tutNext());
+  on("tutquit",()=>{if(confirm("チュートリアルをやめて、タイトルに戻りますか？"))tutQuit()});
+}
+/* 押してほしいところ（上から順に、画面にあって押せる最初のもの） */
+const tCell=k=>`.cell[data-k="${k}"]`;
+const tGo=(k,extra)=>[{sel:"#broll",when:()=>tutTp().roll==null&&!tutTp().stay,label:"🎲 サイコロを振る"},
+  {sel:tCell(k),when:()=>tutTp().roll!=null&&tutTp().dest!==k,label:`マップの ${E.nm(k)}`},
+  ...(extra||[]),{sel:"#bconf",when:()=>tutTp().dest===k,label:"✅ この行動で確定"}];
+const TF={
+ tstart:[{sel:`[data-tstart="${TK.D13}"],${tCell(TK.D13)}`,label:"正面ゲート D-13"}],
+ declare:[{sel:"#bdecY,#bdecN",label:"予告する／予告しない"}],
+ next:[{sel:"#tutnext",label:"次へ"}],
+ shop:[{sel:'[data-buy="shoes"]',label:"俊足シューズの「買う」"},{sel:"#bshop",label:"🛒 アイテムを買う"}],
+ useShoes:[{sel:'[data-useitem="shoes"]',label:"俊足シューズの「使う」"},{sel:"#sItems",label:"🃏 アイテム"}],
+ goC7:[{sel:"#broll",when:()=>tutTp().roll==null,label:"🎲 サイコロを振る"},{sel:tCell(TK.C7),when:()=>tutTp().roll!=null,label:"マップの C-7"}],
+ confUnlock:[{sel:'[data-act="unlock"]:not(.on)',label:"🔓 セキュリティ解除"},{sel:"#bconf",label:"✅ この行動で確定"}],
+ heli:[{sel:"#bheli",label:"🚁 ヘリを呼ぶ"}],
+ goH6:tGo(TK.H6,[{sel:"#cpick:not(:checked)",label:"「拾う」のチェック"}]),
+ goH15:tGo(TK.H15),goH16:tGo(TK.H16),
+ brk:[{sel:"#bbreak",label:"🎲 抜け出しに挑戦"}],
+ detSetup:[{sel:'[data-skpick="sense"]:not(.on)',label:"気配察知"},{sel:"[data-skpick]:not(.on)",when:()=>(S.ui.skills||[]).length<4,label:"スキル（4つまで）"},
+  {sel:tCell(TK.B10),when:()=>S.ui.start!==TK.B10,label:"マップの B-10"},{sel:"#bsetdet",label:"準備完了"}],
+ sense:[{sel:'[data-sk="sense"]',label:"気配察知の「使う」"},{sel:"#sSkills",label:"🔍 スキル"}],
+ capB6:[{sel:"#broll",when:()=>tutDtp().roll==null&&!tutDtp().stay,label:"🎲 サイコロを振る"},{sel:tCell(TK.B6),when:()=>tutDtp().roll!=null&&tutDtp().dest!==TK.B6,label:"マップの B-6"},{sel:"#bcap",label:"🫳 捕縛する"}],
+ amb:[{sel:"#bstay",when:()=>tutDtp().roll==null&&!tutDtp().stay,label:"その場に留まる"},{sel:"#bamb",label:"👁 張り込み"}],
+};
+const TF_FREE=new Set(["next"]);
+const TUT_SAFE="#dclose,#bnoteok,#notebox,#dicebox,#tutagain,#tutmenu,#tutquit,#tutnext,#sRules,#sLog,#sMoney,#sNotice,#tutprev";
+function tutVisible(el){if(el.disabled)return false;const d=el.closest("dialog");if(d)return d.open;return !!(el.offsetParent||el.getClientRects().length)}
+function tutResolve(){
+  const st=tutStep();S.tut.focusEls=[];S.tut.focusLabel="";S.tut.focusKey="";
+  if(!st||!st.fk||S.tut.popOpen||!S.tut.entered||!S.game)return;
+  if(st.pop&&!S.tut.popDone)return;
+  if(st.next&&st.fk==="next"){const n=$("#tutnext");if(n){S.tut.focusEls=[n];S.tut.focusLabel="次へ";S.tut.focusKey=S.tut.k+"|n"}return}
+  const rules=TF[st.fk]||[];
+  for(let n=0;n<rules.length;n++){const r=rules[n];try{if(r.when&&!r.when())continue}catch(e){continue}
+    const els=[...document.querySelectorAll(r.sel)].filter(tutVisible);
+    if(els.length){S.tut.focusEls=els;S.tut.focusLabel=r.label;S.tut.focusKey=S.tut.k+"|"+n+"|"+(els[0].closest("dialog")?"d":"p");return}}
+}
+function tutApplyFocus(){
+  if(!S.tut){document.getElementById("tutspot")?.remove();document.querySelectorAll(".tutglow").forEach(e=>e.classList.remove("tutglow"));return}
+  tutResolve();const els=S.tut.focusEls||[];
+  document.querySelectorAll(".tutglow").forEach(e=>{if(!els.includes(e))e.classList.remove("tutglow")});
+  els.forEach(e=>e.classList.add("tutglow"));
+  document.querySelectorAll("dialog").forEach(d=>d.classList.toggle("tutdim",d.open&&els.some(e=>d.contains(e))));
+  const lab=document.getElementById("tutlab");if(lab){const want=S.tut.focusLabel?`<div class="sub" style="margin-top:2px">👉 光っているところ：<b>${esc(S.tut.focusLabel)}</b></div>`:"";if(lab.innerHTML!==want)lab.innerHTML=want}
+  let ov=document.getElementById("tutspot");if(!ov){ov=document.createElement("div");ov.id="tutspot";document.body.appendChild(ov)}
+  const blocked=[...document.querySelectorAll("dialog")].some(d=>d.open)||document.getElementById("dicebox")||document.getElementById("notebox");
+  const pe=els.filter(e=>!e.closest("dialog"));
+  if(!pe.length||blocked){if(ov.dataset.sig!==""){ov.innerHTML="";ov.dataset.sig=""}}
+  else{
+    const sx=scrollX,sy=scrollY,de=document.documentElement;
+    const W=de.clientWidth,H=Math.max(de.scrollHeight,document.body.scrollHeight,innerHeight);
+    const holes=pe.map(e=>{const r=e.getBoundingClientRect();return {x:r.left+sx,y:r.top+sy,w:r.width,h:r.height}});
+    const coach=document.querySelector(".tutcoach.ingame");if(coach){const r=coach.getBoundingClientRect();holes.push({x:r.left+sx,y:r.top+sy,w:r.width,h:r.height,c:1})}
+    const sig=holes.map(r=>[r.x,r.y,r.w,r.h].map(Math.round).join(",")).join(";")+"|"+W+"x"+H;
+    if(ov.dataset.sig!==sig){ov.dataset.sig=sig;const P=5;ov.style.width=W+"px";ov.style.height=H+"px";
+      ov.innerHTML=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs><mask id="tutmask" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="#fff"/>${holes.map(r=>`<rect x="${r.x-(r.c?0:P)}" y="${r.y-(r.c?0:P)}" width="${r.w+(r.c?0:2*P)}" height="${r.h+(r.c?0:2*P)}" rx="10" fill="#000"/>`).join("")}</mask></defs>
+      <rect width="${W}" height="${H}" fill="rgba(0,0,0,.55)" mask="url(#tutmask)"/>${holes.filter(r=>!r.c).map(r=>`<rect class="tutring" x="${r.x-P}" y="${r.y-P}" width="${r.w+2*P}" height="${r.h+2*P}" rx="10"/>`).join("")}</svg>`}
+  }
+  if(S.tut.focusKey&&S.tut.focusKey!==S.tut.scrolledKey){S.tut.scrolledKey=S.tut.focusKey;const e=els[0];
+    if(e&&e.closest("dialog")){try{e.scrollIntoView({block:"nearest"})}catch(x){}}
+    else if(e){const r=e.getBoundingClientRect();const c=document.querySelector(".tutcoach.ingame");const top=c?c.getBoundingClientRect().bottom:0;
+      if(r.top<top+8||r.bottom>innerHeight-8){const want=r.height>innerHeight-top-40?top+8:top+(innerHeight-top-r.height)/2;window.scrollBy({top:r.top-want,behavior:"smooth"})}}}
+}
+setInterval(()=>{try{tutApplyFocus()}catch(e){}},150);
+{let raf=0;const upd=()=>{if(raf||!S.tut)return;raf=requestAnimationFrame(()=>{raf=0;try{tutApplyFocus()}catch(e){}})};addEventListener("scroll",upd,{passive:true});addEventListener("resize",upd)}
+/* 違うところを押したら止めて、押すところを教える */
+document.addEventListener("click",e=>{
+  if(!S.tut||S.tut.popOpen)return;const st=tutStep();if(!st||!st.fk||TF_FREE.has(st.fk))return;
+  tutResolve();const els=S.tut.focusEls||[];if(!els.length)return;
+  const t=e.target;if(!t.closest)return;const ia=t.closest("button,.cell,input,select,a,label");if(!ia)return;
+  if(els.some(x=>x.contains(t)||(x.id&&ia.htmlFor===x.id)))return;
+  if(ia.closest(".tutcoach,.tutpop,#notebox,#dicebox")||ia.matches(TUT_SAFE))return;
+  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+  toast(`今は「${S.tut.focusLabel}」を押そう（光っているところ）`);
+},true);
+/* チュートリアル中は「〜しますか？」の確認を出さない（やめるときだけは聞く） */
+{const _cf=window.confirm.bind(window);window.confirm=m=>S.tut&&!/チュートリアルをやめ/.test(m)?true:_cf(m)}
 /* 起動 */
+if(_qs.get("tut")){render();tutStart(_qs.get("tut")==="det"?TUT.findIndex(s=>s.half==="探偵編"):0)}else
 render();
 if(_qs.get("room")){setTimeout(()=>{const n=$("#jname");if(n&&!n.value)n.focus()},0)}
 window.__S=S;

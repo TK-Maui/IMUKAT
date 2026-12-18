@@ -5,17 +5,18 @@
 (function (root) {
 "use strict";
 const E = {};
-E.VERSION = "テスト版 v1.27";
+E.VERSION = "テスト版 v1.28";
 
 /* ---------- 乱数（ゲームごとの種から作る。同じ種＋同じ操作なら同じ結果） ---------- */
 let RNG = null;
 const rand01 = () => (RNG ? RNG() : Math.random());
 const rnd = n => Math.floor(rand01() * n);
 function gameRand(g) { let t = (g.rs = (g.rs + 0x6D2B79F5) >>> 0); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
-function withRng(g, fn) { if (typeof g.rs !== "number") g.rs = (Math.random() * 4294967296) >>> 0; const prev = RNG; RNG = () => gameRand(g); try { return fn(); } finally { RNG = prev; } }
+let CURG = null; // チュートリアル用：g.tutDice に出目を入れておくと、サイコロはその順に出る
+function withRng(g, fn) { if (typeof g.rs !== "number") g.rs = (Math.random() * 4294967296) >>> 0; const prev = RNG, pg = CURG; RNG = () => gameRand(g); CURG = g; try { return fn(); } finally { RNG = prev; CURG = pg; } }
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const clone = o => JSON.parse(JSON.stringify(o));
-const d6 = () => 1 + rnd(6);
+const d6 = () => (CURG && CURG.tutDice && CURG.tutDice.length ? CURG.tutDice.shift() : 1 + rnd(6));
 
 /* ---------- 座標：1階A〜D・2階E〜H、各エリア1〜16 ---------- */
 const AREAS = [["A", "B", "C", "D"], ["E", "F", "G", "H"]];
