@@ -83,6 +83,7 @@
 - `index.html?transport=bc` で開くと、同じブラウザのタブ同士で通信します（動作確認用）。
 - `node test/cpu_sim.js 30 normal normal 5` で、CPU同士を30ゲーム対戦させて、脱出率や稼ぎを比べられます（`OPT='{"release":false}'` のように設定を変えて比べることもできます）。
 - `node test/sim.js 300` で、ランダムに動くプレイヤーで300ゲームを自動で回して、止まらないか・情報が漏れていないかを確かめられます。
+- `node test/ui_tutorial.js`（`python3 -m http.server 8765` で開いた状態で）で、チュートリアルを最初から最後まで通し、目次から全セクションに飛んで進められるかを確かめられます。
 
 ## v1.28の変更
 
